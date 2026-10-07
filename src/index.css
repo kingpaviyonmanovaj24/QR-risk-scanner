@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Design tokens. System fonts only: the app must work fully offline. */
+@theme {
+  --color-ink: #0a1c28;
+  --color-deep: #10293a;
+  --color-panel: #17374b;
+  --color-line: #2a5069;
+  --color-mist: #c9d9e3;
+  --color-paper: #eef3f6;
+  --color-safe: #5fd3b0;
+  --color-caution: #f2b84b;
+  --color-danger: #ff6b5e;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-caution);
+  outline-offset: 2px;
+}
