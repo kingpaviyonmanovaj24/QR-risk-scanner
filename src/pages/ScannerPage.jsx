@@ -23,16 +23,21 @@ export default function ScannerPage() {
         <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
           <div className="space-y-4">
             <InputSelector mode={mode} onChange={setMode} />
-            {mode === 'qr' ? <QRUploader onSubmit={(i) => setResult(analyzeInput(i))} /> : <URLInput onSubmit={(i) => setResult(analyzeInput(i))} />}
+            {mode === 'qr'
+              ? <QRUploader onResult={setResult} />
+              : <URLInput onSubmit={(i) => setResult(analyzeInput(i))} />
+            }
           </div>
 
           <div className="space-y-4" aria-live="polite">
             {result ? (
               <>
                 <RiskBanner level={result.riskLevel} score={result.score} summary={result.summary} />
+                {result.safetyNote && (
+                  <p className="rounded-lg border border-line bg-panel px-4 py-3 text-sm text-mist">{result.safetyNote}</p>
+                )}
                 <ParsedURLCard parsed={result.parsed} />
-                <FindingsList findings={result.findings} />
-                <p className="text-sm text-mist">Sample data shown. Real analysis arrives in a later module.</p>
+                {result.findings.length > 0 && <FindingsList findings={result.findings} />}
               </>
             ) : (
               <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-line p-6 text-center text-mist">
