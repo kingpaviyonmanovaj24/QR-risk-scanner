@@ -127,7 +127,7 @@ describe('R05 look-alike hostname (REVIEW / SUSPICIOUS)', () => {
     test('a different suffix or an unrelated name does not fire', () => {
       for (const input of ['https://campu5.org/', 'https://campuses.example/', 'https://unknown.example/']) none('R05', input)
     })
-    test('uses only the local list', () => assert.deepEqual([...REFERENCE_DOMAINS], ['campus.example', 'portal.example']))
+    test('uses only the local list', () => assert.deepEqual([...REFERENCE_DOMAINS], ['campus.example', 'portal.example', 'college.example']))
   })
   test('does not fire on the brand\'s own domains, country domains or unrelated hosts', () => {
     for (const input of ['https://www.paypal.com/signin', 'https://paypal.com/', 'https://accounts.google.com/', 'https://google.de/', 'https://applebees.example/', 'https://portal.example/', 'http://192.0.2.10/', 'https://myaccount.google.co.in/']) none('R05', input)

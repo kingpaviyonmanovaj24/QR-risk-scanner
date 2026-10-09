@@ -9,6 +9,7 @@ import { BRANDS } from '../data/brands.js'
 import { REFERENCE_DOMAINS } from '../data/referenceDomains.js'
 import { CONFUSABLES, INVISIBLE_CHARS } from '../data/confusables.js'
 import { SHORTENER_DOMAINS, CREDENTIAL_TERMS } from '../data/riskLists.js'
+import { detectLookAlikes, SIMILARITY_TYPES } from '../services/lookAlikeDetector.js'
 
 const codePoint = (ch) => `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`
 
@@ -27,7 +28,7 @@ function substitutionVariants(token) {
   return [...out]
 }
 
-/** Which characters differ, e.g. "s \u2192 5", when a look-alike has the same length as the original. */
+/** Which characters differ, e.g. "s → 5", when a look-alike has the same length as the original. */
 function describeSwaps(original, lookalike) {
   if (original.length !== lookalike.length) return null
   const pairs = []
@@ -52,6 +53,55 @@ function referenceDomainFindings(hostname, registrable, sld) {
       severity: 'REVIEW',
       evidence: `Hostname ${hostname} resembles the configured reference domain ${ref.registrable}.`,
       explanation: `A character substitution${swaps ? ` (${swaps})` : ''} was detected. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`,
+    }))
+  }
+  return findings
+}
+
+/**
+ * Module 6 detector-based findings for reference domains.
+ * Covers added/removed/repeated chars and hyphen insertion that the original
+ * substitutionVariants approach does not detect.
+ */
+function detectorFindings(hostname, labels, existingRefFindings) {
+  // The detector returns structured evidence; we convert to rule-engine findings.
+  const detections = detectLookAlikes(hostname, labels)
+  const findings = []
+  // Keep track of which reference domains already have a finding from the
+  // substitution-based path to avoid duplicates.
+  const coveredRefs = new Set(existingRefFindings.map((f) => {
+    const match = f.evidence.match(/reference domain (\S+)\.?$/)
+    return match ? match[1] : null
+  }).filter(Boolean))
+
+  for (const d of detections) {
+    if (d.similarityType === SIMILARITY_TYPES.UNICODE_CONFUSABLE) continue   // handled by R06
+    if (d.similarityType === SIMILARITY_TYPES.MISLEADING_SUBDOMAIN) continue // handled by R06
+    if (coveredRefs.has(d.referenceDomain)) continue
+    coveredRefs.add(d.referenceDomain)
+
+    let explanation
+    switch (d.similarityType) {
+      case SIMILARITY_TYPES.ADDED_CHARACTER:
+        explanation = `An extra character "${d.evidence.addedCharacter}" was found. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`
+        break
+      case SIMILARITY_TYPES.REMOVED_CHARACTER:
+        explanation = `A character "${d.evidence.removedCharacter}" appears to be missing. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`
+        break
+      case SIMILARITY_TYPES.REPEATED_CHARACTER:
+        explanation = `A repeated character "${d.evidence.repeatedCharacter}" was found. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`
+        break
+      case SIMILARITY_TYPES.HYPHEN_INSERTION:
+        explanation = `A hyphen was inserted, making the hostname resemble a configured reference domain. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`
+        break
+      default:
+        continue
+    }
+
+    findings.push(createFinding('R05', {
+      severity: 'REVIEW',
+      evidence: `Hostname ${hostname} resembles the configured reference domain ${d.referenceDomain}.`,
+      explanation,
     }))
   }
   return findings
@@ -97,7 +147,16 @@ export const R05 = {
   evaluate(p) {
     if (p.isIP || !p.hostname || p.labels.length < 2) return []
     const { registrable, sld, subLabels, tld } = splitDomain(p.labels)
-    const findings = referenceDomainFindings(p.hostname, registrable, sld)
+
+    // Original substitution-based reference domain findings
+    const refFindings = referenceDomainFindings(p.hostname, registrable, sld)
+
+    // Module 6: additional structural similarity findings from the detector
+    const detectorResults = detectorFindings(p.hostname, p.labels, refFindings)
+
+    const findings = [...refFindings, ...detectorResults]
+
+    // Brand-based look-alike findings (unchanged from original)
     for (const brand of BRANDS) {
       if (brand.domains.includes(registrable)) continue
       const hit = findBrandHit(brand, subLabels, sld, tld)
@@ -112,7 +171,7 @@ export const R05 = {
   },
 }
 
-// ---------- R06 Unicode confusables ----------
+// ---------- R06 Unicode confusables + misleading structure ----------
 
 const SCRIPT = { latin: /\p{Script=Latin}/u, cyrillic: /\p{Script=Cyrillic}/u, greek: /\p{Script=Greek}/u }
 const scriptOf = (ch) => (SCRIPT.cyrillic.test(ch) ? 'Cyrillic' : SCRIPT.greek.test(ch) ? 'Greek' : 'Latin')
@@ -143,16 +202,43 @@ function inspectLabel(label) {
   return issues.length > 0 ? [`${label === decoded ? `label "${decoded}"` : `label "${decoded}" (encoded as "${label}")`} ${issues.join('; ')}`] : []
 }
 
+/**
+ * Module 6: Check for misleading subdomain structures where a trusted domain
+ * appears inside a longer hostname but is not the actual destination.
+ */
+function misleadingStructureFindings(hostname, labels) {
+  if (!hostname || labels.length < 3) return []
+  const detections = detectLookAlikes(hostname, labels)
+  const findings = []
+  for (const d of detections) {
+    if (d.similarityType !== SIMILARITY_TYPES.MISLEADING_SUBDOMAIN) continue
+    findings.push(createFinding('R06', {
+      evidence: `Hostname "${hostname}" contains "${d.referenceDomain}" as a label component, but "${d.referenceDomain}" is not the actual destination domain.`,
+      explanation: `The trusted domain "${d.referenceDomain}" appears inside this hostname but is not the registrable domain. This structure can make a hostname look like it belongs to a trusted organization when it does not. Many such hostnames are legitimate; this flags the pattern for review.`,
+    }))
+  }
+  return findings
+}
+
 export const R06 = {
   id: 'R06',
   evaluate(p) {
     if (p.isIP || !p.hostname) return []
+    const findings = []
+
+    // Original Unicode confusable detection
     const notes = p.labels.flatMap(inspectLabel)
-    if (notes.length === 0) return []
-    return [createFinding('R06', {
-      evidence: notes.join('. ') + '.',
-      explanation: 'Some letters from other alphabets look almost identical to Latin letters, so a hostname can look like a familiar name while being a different one. Many international domains are legitimate; this flags the look-alike pattern, not the owner.',
-    })]
+    if (notes.length > 0) {
+      findings.push(createFinding('R06', {
+        evidence: notes.join('. ') + '.',
+        explanation: 'Some letters from other alphabets look almost identical to Latin letters, so a hostname can look like a familiar name while being a different one. Many international domains are legitimate; this flags the look-alike pattern, not the owner.',
+      }))
+    }
+
+    // Module 6: misleading subdomain structures
+    findings.push(...misleadingStructureFindings(p.hostname, p.labels))
+
+    return findings
   },
 }
 
