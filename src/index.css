@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Design tokens. System fonts only: the app must work fully offline. */
-@theme {
+:root {
   --color-ink: #0a1c28;
   --color-deep: #10293a;
   --color-panel: #17374b;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { parseUrl } from '../services/urlParser.js'
 import { rules } from './index.js'
 import { RULE_DEFS, SEVERITY, createFinding } from './ruleDefinitions.js'
+import { REFERENCE_DOMAINS } from '../data/referenceDomains.js'
 
 const rule = (id) => rules.find((r) => r.id === id)
 const run = (id, input) => rule(id).evaluate(parseUrl(input))
@@ -105,6 +106,28 @@ describe('R05 look-alike hostname (REVIEW / SUSPICIOUS)', () => {
     const f = one('R05', 'https://paypal.com.account-check.example/')
     assert.match(f.evidence, /account-check\.example/)
     assert.match(f.explanation, /ownership of the domain was not checked/)
+  })
+  describe('configured reference domains (T04)', () => {
+    test('T04: campu5.example resembles campus.example', () => {
+      const [f, ...rest] = run('R05', 'https://campu5.example/form')
+      assert.equal(rest.length, 0)
+      assertShape(f, 'R05', SEVERITY.REVIEW)
+      assert.equal(f.title, 'Possible look-alike hostname')
+      assert.equal(f.evidence, 'Hostname campu5.example resembles the configured reference domain campus.example.')
+      assert.equal(f.explanation, 'A character substitution (s \u2192 5) was detected. This may indicate a look-alike hostname, but does not prove that the domain is malicious.')
+    })
+    test('other substitutions and several swaps are described', () => {
+      assert.match(one('R05', 'https://p0rtal.example/').explanation, /\(o \u2192 0\)/)
+      assert.match(one('R05', 'https://p0rta1.example/').explanation, /\(o \u2192 0, l \u2192 1\)/)
+    })
+    test('the look-alike is also caught under a subdomain or with a path', () => one('R05', 'https://login.campu5.example/a/b?c=d'))
+    test('the reference domains themselves and their subdomains do not fire', () => {
+      for (const input of ['https://campus.example/form', 'https://www.campus.example/', 'https://portal.example/login']) none('R05', input)
+    })
+    test('a different suffix or an unrelated name does not fire', () => {
+      for (const input of ['https://campu5.org/', 'https://campuses.example/', 'https://unknown.example/']) none('R05', input)
+    })
+    test('uses only the local list', () => assert.deepEqual([...REFERENCE_DOMAINS], ['campus.example', 'portal.example']))
   })
   test('does not fire on the brand\'s own domains, country domains or unrelated hosts', () => {
     for (const input of ['https://www.paypal.com/signin', 'https://paypal.com/', 'https://accounts.google.com/', 'https://google.de/', 'https://applebees.example/', 'https://portal.example/', 'http://192.0.2.10/', 'https://myaccount.google.co.in/']) none('R05', input)

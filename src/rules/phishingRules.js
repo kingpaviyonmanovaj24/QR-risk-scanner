@@ -6,6 +6,7 @@ import { splitDomain, tokenize } from '../utils/domain.js'
 import { decodePunycode } from '../utils/punycode.js'
 import { osaDistance } from '../utils/editDistance.js'
 import { BRANDS } from '../data/brands.js'
+import { REFERENCE_DOMAINS } from '../data/referenceDomains.js'
 import { CONFUSABLES, INVISIBLE_CHARS } from '../data/confusables.js'
 import { SHORTENER_DOMAINS, CREDENTIAL_TERMS } from '../data/riskLists.js'
 
@@ -24,6 +25,36 @@ function substitutionVariants(token) {
   }
   out.delete(token)
   return [...out]
+}
+
+/** Which characters differ, e.g. "s \u2192 5", when a look-alike has the same length as the original. */
+function describeSwaps(original, lookalike) {
+  if (original.length !== lookalike.length) return null
+  const pairs = []
+  for (let i = 0; i < original.length; i++) {
+    const pair = `${original[i]} \u2192 ${lookalike[i]}`
+    if (original[i] !== lookalike[i] && !pairs.includes(pair)) pairs.push(pair)
+  }
+  return pairs.join(', ')
+}
+
+/** Look-alikes of the locally configured reference domains (character substitution). */
+function referenceDomainFindings(hostname, registrable, sld) {
+  const suffix = registrable.slice(sld.length)
+  const findings = []
+  for (const reference of REFERENCE_DOMAINS) {
+    const ref = splitDomain(reference.split('.'))
+    if (registrable === ref.registrable) continue // the reference domain itself, or one of its subdomains
+    if (suffix !== ref.registrable.slice(ref.sld.length)) continue
+    if (!substitutionVariants(sld).includes(ref.sld)) continue
+    const swaps = describeSwaps(ref.sld, sld)
+    findings.push(createFinding('R05', {
+      severity: 'REVIEW',
+      evidence: `Hostname ${hostname} resembles the configured reference domain ${ref.registrable}.`,
+      explanation: `A character substitution${swaps ? ` (${swaps})` : ''} was detected. This may indicate a look-alike hostname, but does not prove that the domain is malicious.`,
+    }))
+  }
+  return findings
 }
 
 function findBrandHit(brand, subLabels, sld, tld) {
@@ -66,7 +97,7 @@ export const R05 = {
   evaluate(p) {
     if (p.isIP || !p.hostname || p.labels.length < 2) return []
     const { registrable, sld, subLabels, tld } = splitDomain(p.labels)
-    const findings = []
+    const findings = referenceDomainFindings(p.hostname, registrable, sld)
     for (const brand of BRANDS) {
       if (brand.domains.includes(registrable)) continue
       const hit = findBrandHit(brand, subLabels, sld, tld)

@@ -13,7 +13,8 @@ describe('required examples', () => {
     ['T01', 'https://portal.example/login', VERDICT.SAFE, []],
     ['T02', 'https://campus.example@login.example/verify', VERDICT.SUSPICIOUS, ['R03', 'R12', 'R07']],
     ['T03', 'http://192.0.2.10/login', VERDICT.NEEDS_REVIEW, ['R04']],
-    ['T05', 'javascript(1)', VERDICT.SUSPICIOUS, ['R11', 'R01']],
+    ['T04', 'https://campu5.example/form', VERDICT.NEEDS_REVIEW, ['R05']],
+    ['T05', 'javascript:alert(1)', VERDICT.SUSPICIOUS, ['R11']],
     ['T06', 'file:///manual.pdf', VERDICT.NEEDS_REVIEW, ['R02']],
     ['T07', 'https://portal.example/download/manual.pdf', VERDICT.NEEDS_REVIEW, ['R09']],
     ['T08', 'https://unknown.example/download/app.apk', VERDICT.NEEDS_REVIEW, ['R09', 'R10']],
@@ -26,6 +27,24 @@ describe('required examples', () => {
       assert.deepEqual(r.engineErrors, [])
     })
   }
+  test('T04 finding matches the specification exactly', () => {
+    const r = assessRisk('https://campu5.example/form')
+    assert.equal(r.verdictLabel, 'NEEDS REVIEW')
+    assert.equal(r.findings.length, 1)
+    const { ruleId, title, severity, evidence, explanation } = r.findings[0]
+    assert.deepEqual({ ruleId, title, severity, evidence, explanation }, {
+      ruleId: 'R05',
+      title: 'Possible look-alike hostname',
+      severity: 'REVIEW',
+      evidence: 'Hostname campu5.example resembles the configured reference domain campus.example.',
+      explanation: 'A character substitution (s \u2192 5) was detected. This may indicate a look-alike hostname, but does not prove that the domain is malicious.',
+    })
+  })
+  test('the bare keyword javascript(1) is still SUSPICIOUS (R11 + R01); T05 now uses javascript:alert(1)', () => {
+    const r = assessRisk('javascript(1)')
+    assert.equal(r.verdict, VERDICT.SUSPICIOUS)
+    assert.deepEqual(ids(r), ['R11', 'R01'])
+  })
   test('T02 findings carry the required fields and the @ evidence', () => {
     const r = assessRisk('https://campus.example@login.example/verify')
     for (const f of r.findings) {
@@ -98,7 +117,7 @@ describe('verdict logic', () => {
 
 const CORPUS = [
   'https://portal.example/login', 'https://campus.example@login.example/verify', 'http://192.0.2.10/login',
-  'javascript(1)', 'file:///manual.pdf', 'https://portal.example/download/manual.pdf', 'https://unknown.example/download/app.apk',
+  'javascript(1)', 'javascript:alert(1)', 'https://campu5.example/form', 'file:///manual.pdf', 'https://portal.example/download/manual.pdf', 'https://unknown.example/download/app.apk',
   'https://paypa1.example/signin', 'https://paypal.com.account-check.example/', 'https://xn--pypal-4ve.example/',
   'https://bit.ly/3abcXYZ', 'http://2130706433/', 'http://[2001:db8::1]/x.zip', 'mailto:a@b.example', 'data:text/html,<b>x</b>',
   'http://192.0.2.10/download/setup.exe', 'https://a.example/invoice.pdf.exe', 'example.com/path', '', 'https://login.example\\@evil.example/',
@@ -140,7 +159,10 @@ describe('wording does not accuse', () => {
     const banned = /\b(is|are|was) (malicious|a scam|a phishing (site|page)|fraudulent|dangerous)\b|\bwill (steal|infect)\b|\bconfirmed\b/i
     for (const input of CORPUS) {
       const r = assessRisk(input)
-      for (const text of [r.summary, ...r.findings.flatMap((f) => [f.evidence, f.explanation])]) assert.doesNotMatch(text, banned, input)
+      for (const text of [r.summary, ...r.findings.flatMap((f) => [f.evidence, f.explanation])]) {
+        // Disclaimers such as "does not prove that the domain is malicious" are the opposite of an accusation.
+        assert.doesNotMatch(text.replace(/\b(does|do|is|are) not (prove|mean|claim|say|show)[^.]*\./gi, ''), banned, input)
+      }
     }
   })
 })
@@ -168,7 +190,7 @@ describe('no network access, no nondeterminism', () => {
   test('source guard: rule, engine, data and util files use only local string logic', () => {
     const root = new URL('../', import.meta.url)
     const files = ['rules', 'utils', 'data'].flatMap((d) => readdirSync(new URL(`${d}/`, root)).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js')).map((f) => `${d}/${f}`))
-    files.push('services/riskEngine.js')
+    files.push('services/riskEngine.js', 'services/riskClassifier.js')
     assert.ok(files.length >= 14)
     const banned = /\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\b(window|document|navigator|location|localStorage)\s*[.[]|new\s+URL\b|node:(net|dns|http|https|tls|dgram|child_process)|\brequire\s*\(|\bimport\s*\(|Math\.random|Date\.now|new\s+Date|\beval\s*\(|new\s+Function/
     for (const f of files) {

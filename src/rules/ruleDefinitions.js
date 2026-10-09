@@ -23,7 +23,7 @@ export const RULE_DEFS = Object.freeze({
   R02: def('R02', 'Unusual or non-web scheme', CATEGORY.URL, [REVIEW]),
   R03: def('R03', 'Login information ("@") in the address', CATEGORY.URL, [SUSPICIOUS]),
   R04: def('R04', 'IP address instead of a domain name', CATEGORY.URL, [REVIEW]),
-  R05: def('R05', 'Look-alike hostname', CATEGORY.PHISHING, [REVIEW, SUSPICIOUS]),
+  R05: def('R05', 'Possible look-alike hostname', CATEGORY.PHISHING, [REVIEW, SUSPICIOUS]),
   R06: def('R06', 'Unicode look-alike characters', CATEGORY.PHISHING, [REVIEW]),
   R07: def('R07', 'Credential or verification wording in the link', CATEGORY.PHISHING, [REVIEW]),
   R08: def('R08', 'Shortened link', CATEGORY.PHISHING, [REVIEW]),
