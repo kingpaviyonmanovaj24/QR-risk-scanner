@@ -36,7 +36,7 @@ export default function ScannerPage() {
                 {result.safetyNote && (
                   <p className="rounded-lg border border-line bg-panel px-4 py-3 text-sm text-mist">{result.safetyNote}</p>
                 )}
-                <ParsedURLCard parsed={result.parsed} />
+                <ParsedURLCard parsed={result.parsed} payload={{ type: result.payloadType, typeLabel: result.payloadTypeLabel, kind: result.payloadKind }} />
                 {result.findings.length > 0 && <FindingsList findings={result.findings} />}
               </>
             ) : (

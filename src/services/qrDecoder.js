@@ -39,6 +39,30 @@ function getImageData(img) {
 }
 
 /**
+ * Decodes a QR code from raw RGBA pixels. Pure and synchronous: no DOM, no network.
+ * This is the part of decoding that does not need a browser, so it can be tested in Node.
+ *
+ * @param {Uint8ClampedArray} data  RGBA pixel data (length = width * height * 4)
+ * @param {number} width
+ * @param {number} height
+ * @returns {{ payload: string } | { error: string }}
+ */
+export function decodeQRFromPixels(data, width, height) {
+  let result
+  try {
+    result = jsQR(data, width, height)
+  } catch {
+    return { error: 'An unexpected error occurred while trying to decode the QR code.' }
+  }
+
+  if (!result) {
+    return { error: 'No QR code was detected in this image. Make sure the image contains a clear, complete QR code.' }
+  }
+
+  return { payload: result.data }
+}
+
+/**
  * Decodes a QR code from an image file entirely on the user's device.
  *
  * Returns `{ payload }` on success or `{ error }` on failure.
@@ -51,7 +75,8 @@ function getImageData(img) {
 export async function decodeQRImage(file) {
   if (!file) return { error: 'No file was provided.' }
   if (!(file instanceof File)) return { error: 'The provided value is not a valid file.' }
-  if (!file.type.startsWith('image/')) return { error: `Unsupported file type: "${file.type}". Please select an image file (PNG, JPEG, or WebP).` }
+  // Some browsers report an empty type for valid images; those fall through to the load check below.
+  if (file.type && !file.type.startsWith('image/')) return { error: `Unsupported file type: "${file.type}". Please select an image file (PNG, JPEG, or WebP).` }
 
   let img
   try {
@@ -71,16 +96,5 @@ export async function decodeQRImage(file) {
     return { error: 'Failed to read pixel data from the image.' }
   }
 
-  let result
-  try {
-    result = jsQR(imageData.data, imageData.width, imageData.height)
-  } catch {
-    return { error: 'An unexpected error occurred while trying to decode the QR code.' }
-  }
-
-  if (!result) {
-    return { error: 'No QR code was detected in this image. Make sure the image contains a clear, complete QR code.' }
-  }
-
-  return { payload: result.data }
+  return decodeQRFromPixels(imageData.data, imageData.width, imageData.height)
 }

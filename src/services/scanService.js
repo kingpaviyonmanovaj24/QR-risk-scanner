@@ -6,6 +6,7 @@
 import { assessRisk } from './riskEngine.js'
 import { classifyAssessment } from './riskClassifier.js'
 import { PAYLOAD_TYPES } from './urlParser.js'
+import { identifyPayloadKind } from '../utils/payloadKinds.js'
 
 /** Maps Module 4 verdicts to the risk-level keys used by the UI. */
 function verdictToLevel(verdict) {
@@ -42,6 +43,7 @@ export function analyzePayload(text) {
     reviewPriority: classification.reviewPriority,
     payloadType: parsed.payloadType,
     payloadTypeLabel: PAYLOAD_TYPE_LABELS[parsed.payloadType] ?? parsed.payloadType,
+    payloadKind: identifyPayloadKind(parsed), // e.g. "Wi-Fi network details", or null
     parsed: {
       scheme: parsed.scheme,
       host: parsed.hostname,

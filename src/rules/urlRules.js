@@ -8,6 +8,10 @@ const SCHEME_NOTES = {
   ftps: 'It is a file-transfer address, not a web page.',
   mailto: 'It would open an email app with a pre-filled address.',
   tel: 'It would start a phone call.',
+  wifi: 'It carries Wi-Fi network details, and a phone may offer to join that network.',
+  begin: 'It looks like a contact or calendar card rather than a web link.',
+  mecard: 'It looks like a contact card rather than a web link.',
+  geo: 'It points at a map location, not a web page.',
   sms: 'It would open a text message.',
   smsto: 'It would open a text message.',
 }

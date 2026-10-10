@@ -54,6 +54,12 @@ describe('R02 unusual or non-web scheme (REVIEW)', () => {
     test(`fires on ${input}`, () => one('R02', input, SEVERITY.REVIEW))
   }
   test('evidence names the scheme', () => assert.match(one('R02', 'ftp://files.example/a.zip').evidence, /"ftp:"/))
+  test('common non-link formats get a specific explanation (evidence and severity unchanged)', () => {
+    assert.match(one('R02', 'WIFI:T:WPA;S:Net;P:pw;;', SEVERITY.REVIEW).explanation, /Wi-Fi network details/)
+    assert.match(one('R02', 'BEGIN:VCARD').explanation, /contact or calendar card/)
+    assert.match(one('R02', 'geo:13.0827,80.2707').explanation, /map location/)
+    assert.match(one('R02', 'BEGIN:VCARD').evidence, /"begin:" is not http or https/)
+  })
   test('does not fire on http(s), active schemes (R11) or malformed text', () => {
     for (const input of ['https://a.example/', 'http://a.example/', 'javascript:alert(1)', 'data:text/html,x', 'javascript(1)']) none('R02', input)
   })
