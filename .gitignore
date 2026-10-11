@@ -10,6 +10,13 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.vite
+coverage
+
+# Local environment files (may contain secrets)
+.env
+.env.*
+!.env.example
 *.local
 
 # Editor directories and files
@@ -17,6 +24,7 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
