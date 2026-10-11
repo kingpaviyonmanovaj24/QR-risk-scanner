@@ -113,21 +113,38 @@ export function detectRemovedChar(input, reference) {
   return null
 }
 
+/** Splits a string into runs of the same character: "ccaap" -> [{ch:'c',len:2,start:0}, ...]. */
+function runsOf(text) {
+  const runs = []
+  let index = 0
+  for (const ch of text) {
+    const last = runs[runs.length - 1]
+    if (last && last.ch === ch) last.len += 1
+    else runs.push({ ch, len: 1, start: index })
+    index += ch.length
+  }
+  return runs
+}
+
 /**
- * Detects a duplicated (repeated) character in the input relative to the reference.
+ * Detects a repeated character in the input relative to the reference: the same sequence of
+ * characters, but at least one run is longer ("campuss", "colllege", "campusss").
  * @param {string} input
  * @param {string} reference
- * @returns {{ repeatedChar: string, position: number } | null}
+ * @returns {{ repeatedChar: string, position: number, extra: number } | null}
+ *   position is where the longer run starts in the input; extra is how many repeats were added
  */
 export function detectRepeatedChar(input, reference) {
-  if (input.length !== reference.length + 1) return null
-  for (let i = 0; i < input.length - 1; i++) {
-    if (input[i] === input[i + 1]) {
-      const collapsed = input.slice(0, i) + input.slice(i + 1)
-      if (collapsed === reference) return { repeatedChar: input[i], position: i }
-    }
+  if (input.length <= reference.length) return null
+  const a = runsOf(input)
+  const b = runsOf(reference)
+  if (a.length !== b.length) return null
+  let found = null
+  for (let k = 0; k < a.length; k++) {
+    if (a[k].ch !== b[k].ch || a[k].len < b[k].len) return null
+    if (a[k].len > b[k].len && !found) found = { repeatedChar: a[k].ch, position: a[k].start, extra: a[k].len - b[k].len }
   }
-  return null
+  return found
 }
 
 /**
@@ -147,6 +164,53 @@ export function detectHyphenInsertion(input, reference) {
     }
   }
   return null
+}
+
+/**
+ * Detects the reference name joined to other words with hyphens ("campus-login", "secure-campus").
+ * A lone leading or trailing hyphen is a plain hyphen insertion and is reported by detectHyphenInsertion.
+ * @param {string} input
+ * @param {string} reference
+ * @returns {{ position: number, extraTokens: string[] } | null}
+ */
+export function detectHyphenatedName(input, reference) {
+  if (!input.includes('-') || input === reference) return null
+  const tokens = input.split('-')
+  const position = tokens.indexOf(reference)
+  if (position === -1) return null
+  const extraTokens = tokens.filter((token, k) => k !== position && token !== '')
+  return extraTokens.length > 0 ? { position, extraTokens } : null
+}
+
+/**
+ * Explains how `observed` differs from `reference` using ONLY known look-alike swaps: a digit for a
+ * letter (5 for s, 0 for o, 1 for l or i, 3 for e) or a letter pair for one letter (rn for m, vv for w,
+ * cl for d). Returns the list of swaps, or null if the strings differ in any other way.
+ * @param {string} observed
+ * @param {string} reference
+ * @returns {Array<{ position: number, referenceChar: string, observedChar: string }> | null}
+ */
+export function alignSubstitutions(observed, reference) {
+  const obs = [...observed]
+  const ref = [...reference]
+  const swaps = []
+  let i = 0
+  let j = 0
+  while (i < obs.length && j < ref.length) {
+    if (obs[i] === ref[j]) { i++; j++; continue }
+    const singles = CHAR_SUB_ALTERNATES[obs[i]] ?? (CHAR_SUBSTITUTIONS[obs[i]] ? [CHAR_SUBSTITUTIONS[obs[i]]] : [])
+    if (singles.includes(ref[j])) {
+      swaps.push({ position: i, referenceChar: ref[j], observedChar: obs[i] })
+      i++; j++
+      continue
+    }
+    const pair = Object.keys(MULTI_CHAR_SUBS).find((seq) => MULTI_CHAR_SUBS[seq] === ref[j] && obs.slice(i, i + seq.length).join('') === seq)
+    if (!pair) return null
+    swaps.push({ position: i, referenceChar: ref[j], observedChar: pair })
+    i += pair.length
+    j++
+  }
+  return i === obs.length && j === ref.length ? swaps : null
 }
 
 /**

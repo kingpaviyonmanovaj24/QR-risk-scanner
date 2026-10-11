@@ -6,8 +6,8 @@ import { validateTrustedDomain } from '../utils/similarityUtils.js'
 
 // The JSON file is the single configuration point shared by the legacy rules and
 // the structured look-alike detector.
-export const REFERENCE_DOMAINS = Object.freeze(
-  (Array.isArray(trustedDomainsRaw)
-    ? trustedDomainsRaw.map(validateTrustedDomain).filter(Boolean)
-    : [])
-)
+export const REFERENCE_DOMAINS = Object.freeze([
+  ...new Set(
+    Array.isArray(trustedDomainsRaw) ? trustedDomainsRaw.map(validateTrustedDomain).filter(Boolean) : [],
+  ),
+])

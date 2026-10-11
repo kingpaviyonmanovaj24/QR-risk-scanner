@@ -9,7 +9,9 @@ const rule = (id) => rules.find((r) => r.id === id)
 const run = (id, input) => rule(id).evaluate(parseUrl(input))
 
 function assertShape(f, id, severity) {
-  assert.deepEqual(Object.keys(f).sort(), ['category', 'evidence', 'explanation', 'ruleId', 'severity', 'title'])
+  const standard = ['category', 'evidence', 'explanation', 'ruleId', 'severity', 'title']
+  // Look-alike findings (R05/R06) also carry structured `details` for the UI.
+  assert.deepEqual(Object.keys(f).sort(), 'details' in f ? [...standard, 'details'].sort() : standard)
   assert.equal(f.ruleId, id)
   assert.equal(f.title, RULE_DEFS[id].title)
   assert.equal(f.severity, severity ?? RULE_DEFS[id].severity)

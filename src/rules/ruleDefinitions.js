@@ -38,12 +38,14 @@ export const RULE_DEFS = Object.freeze({
  * Builds a finding: { ruleId, title, severity, evidence, explanation } (+ category).
  * `evidence` is what was seen in the text; `explanation` is why it matters.
  * Wording must stay factual: structural signals, never claims about intent.
+ * `details` is optional structured evidence for the UI (used by the look-alike checks); when
+ * absent the finding has exactly the five standard fields plus `category`.
  */
-export function createFinding(ruleId, { evidence, explanation, severity }) {
+export function createFinding(ruleId, { evidence, explanation, severity, details }) {
   const d = RULE_DEFS[ruleId]
   if (!d) throw new Error(`Unknown rule id: ${ruleId}`)
   const sev = severity ?? d.severity
   if (!d.severities.includes(sev)) throw new Error(`${ruleId} cannot use severity ${sev}`)
   if (!evidence || !explanation) throw new Error(`${ruleId} finding needs evidence and explanation`)
-  return { ruleId, title: d.title, severity: sev, category: d.category, evidence, explanation }
+  return { ruleId, title: d.title, severity: sev, category: d.category, evidence, explanation, ...(details ? { details } : {}) }
 }

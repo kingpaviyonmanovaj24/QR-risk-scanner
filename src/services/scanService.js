@@ -60,6 +60,7 @@ export function analyzePayload(text) {
       title: f.title,
       detail: f.explanation,
       evidence: f.evidence,
+      details: f.details ?? null, // structured evidence (look-alike checks), or null
     })),
     contributions: classification.contributions,
     engineErrors: assessment.engineErrors,

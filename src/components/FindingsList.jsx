@@ -13,6 +13,19 @@ export default function FindingsList({ findings }) {
                 {f.title} <span className={`text-sm ${RISK_LEVELS[f.severity].text}`}>{SEVERITY_LABELS[f.severity]}</span>
               </p>
               <p className="text-sm text-mist">{f.detail}</p>
+              {f.details && (
+                <div className="mt-2 rounded-md border border-line bg-deep p-2 text-xs">
+                  <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1">
+                    <dt className="text-mist">Reference domain</dt>
+                    <dd className="break-all font-mono">{f.details.referenceDomain}</dd>
+                    <dt className="text-mist">Observed hostname</dt>
+                    <dd className="break-all font-mono">{f.details.hostname}</dd>
+                    <dt className="text-mist">Difference</dt>
+                    <dd className="break-all font-mono">{f.details.changeSummary}</dd>
+                  </dl>
+                  <p className="mt-2 text-mist">{f.details.statement} {f.details.recommendation}</p>
+                </div>
+              )}
             </div>
           </li>
         ))}

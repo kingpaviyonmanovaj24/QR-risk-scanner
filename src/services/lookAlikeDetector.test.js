@@ -218,7 +218,9 @@ describe('R05 rule engine integration', () => {
     const r = assessRisk('https://campuss.example/')
     const f = r.findings.find((f) => f.ruleId === 'R05')
     assert.ok(f)
-    assert.deepEqual(Object.keys(f).sort(), ['category', 'evidence', 'explanation', 'ruleId', 'severity', 'title'])
+    // The standard finding fields, plus structured `details` evidence for the UI.
+    assert.deepEqual(Object.keys(f).sort(), ['category', 'details', 'evidence', 'explanation', 'ruleId', 'severity', 'title'])
+    assert.equal(f.details.similarityType, 'repeated_character')
     assert.equal(f.ruleId, 'R05')
     assert.equal(f.title, 'Possible look-alike hostname')
     assert.match(f.evidence, /campus\.example/)
