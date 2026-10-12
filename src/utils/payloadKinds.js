@@ -42,4 +42,3 @@ export function identifyPayloadKind(parsed) {
   }
   return Object.hasOwn(BY_SCHEME, parsed.scheme) ? BY_SCHEME[parsed.scheme] : null
 }
-

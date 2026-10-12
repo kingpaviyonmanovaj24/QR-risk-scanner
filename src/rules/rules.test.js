@@ -13,7 +13,9 @@ function assertShape(f, id, severity) {
   // Look-alike findings (R05/R06) also carry structured `details` for the UI.
   assert.deepEqual(Object.keys(f).sort(), 'details' in f ? [...standard, 'details'].sort() : standard)
   assert.equal(f.ruleId, id)
-  assert.equal(f.title, RULE_DEFS[id].title)
+  // R10 names the extension in its title ("APK file extension detected"); every other rule uses its default.
+  if (id === 'R10') assert.match(f.title, /^[A-Z0-9]+ file extension detected$/)
+  else assert.equal(f.title, RULE_DEFS[id].title)
   assert.equal(f.severity, severity ?? RULE_DEFS[id].severity)
   assert.ok(typeof f.evidence === 'string' && f.evidence.length > 0, 'evidence')
   assert.ok(typeof f.explanation === 'string' && f.explanation.length > 0, 'explanation')

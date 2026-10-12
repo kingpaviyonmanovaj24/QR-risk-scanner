@@ -27,8 +27,9 @@ export const RULE_DEFS = Object.freeze({
   R06: def('R06', 'Unicode look-alike characters', CATEGORY.PHISHING, [REVIEW]),
   R07: def('R07', 'Credential or verification wording in the link', CATEGORY.PHISHING, [REVIEW]),
   R08: def('R08', 'Shortened link', CATEGORY.PHISHING, [REVIEW]),
-  R09: def('R09', 'Download path', CATEGORY.DOWNLOAD, [REVIEW]),
-  R10: def('R10', 'Executable or archive file type', CATEGORY.DOWNLOAD, [REVIEW]),
+  R09: def('R09', 'Download path detected', CATEGORY.DOWNLOAD, [REVIEW]),
+  // R10's findings name the extension, e.g. "APK file extension detected"; this is the generic fallback.
+  R10: def('R10', 'File extension detected', CATEGORY.DOWNLOAD, [REVIEW]),
   R11: def('R11', 'Active-content scheme', CATEGORY.URL, [SUSPICIOUS]),
   // Escalation: raises the overall verdict to SUSPICIOUS; implemented in riskEngine.js.
   R12: def('R12', 'Multiple indicators', CATEGORY.META, [SUSPICIOUS]),
@@ -38,14 +39,15 @@ export const RULE_DEFS = Object.freeze({
  * Builds a finding: { ruleId, title, severity, evidence, explanation } (+ category).
  * `evidence` is what was seen in the text; `explanation` is why it matters.
  * Wording must stay factual: structural signals, never claims about intent.
- * `details` is optional structured evidence for the UI (used by the look-alike checks); when
+ * `details` is optional structured evidence for the UI (look-alike and download checks); when
  * absent the finding has exactly the five standard fields plus `category`.
+ * `title` optionally replaces the rule's default title with a more specific one.
  */
-export function createFinding(ruleId, { evidence, explanation, severity, details }) {
+export function createFinding(ruleId, { evidence, explanation, severity, details, title }) {
   const d = RULE_DEFS[ruleId]
   if (!d) throw new Error(`Unknown rule id: ${ruleId}`)
   const sev = severity ?? d.severity
   if (!d.severities.includes(sev)) throw new Error(`${ruleId} cannot use severity ${sev}`)
   if (!evidence || !explanation) throw new Error(`${ruleId} finding needs evidence and explanation`)
-  return { ruleId, title: d.title, severity: sev, category: d.category, evidence, explanation, ...(details ? { details } : {}) }
+  return { ruleId, title: title || d.title, severity: sev, category: d.category, evidence, explanation, ...(details ? { details } : {}) }
 }

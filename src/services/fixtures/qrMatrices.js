@@ -361,4 +361,3 @@ export const QR_FIXTURES = [
   ]
  }
 ]
-

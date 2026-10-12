@@ -23,9 +23,9 @@ export const CREDENTIAL_TERMS = new Set([
   'authentication', 'unlock', 'suspended', 'recover', 'recovery', 'reactivate', 'kyc', 'refund',
 ])
 
-// R09. Path words that usually start a file transfer.
+// R09. Path words that usually start a file transfer (/download, /file, /install, /setup and close variants).
 export const DOWNLOAD_TERMS = new Set([
-  'download', 'downloads', 'dl', 'install', 'installer', 'setup', 'attachment', 'attachments',
+  'download', 'downloads', 'dl', 'file', 'install', 'installer', 'setup', 'attachment', 'attachments',
 ])
 
 // R10. extension -> plain-language description.
@@ -43,5 +43,8 @@ export const ARCHIVE_EXTENSIONS = Object.freeze({
   zip: 'ZIP archive', rar: 'RAR archive', '7z': '7-Zip archive', tar: 'TAR archive', gz: 'gzip archive',
   tgz: 'compressed TAR archive', bz2: 'bzip2 archive', xz: 'XZ archive', iso: 'disk image', img: 'disk image', cab: 'CAB archive',
 })
+// File-type groups used to describe a link's file name (never to judge it).
+export const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'])
+export const WEB_PAGE_EXTENSIONS = new Set(['html', 'htm', 'xhtml', 'php', 'asp', 'aspx', 'jsp'])
 // Used to spot "invoice.pdf.exe" style double extensions.
 export const DOCUMENT_EXTENSIONS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'jpg', 'jpeg', 'png', 'gif'])
